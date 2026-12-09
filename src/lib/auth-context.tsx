@@ -11,6 +11,11 @@ export interface AuthUser {
   phoneNumber?: string;
   avatarUrl?: string;
   isAnonymous?: boolean;
+  /**
+   * Whether the account can sign in with email and password. False for a Google account that
+   * has not set one yet; absent when the server did not say.
+   */
+  hasPassword?: boolean;
 }
 
 export interface AuthResultInfo {
@@ -183,6 +188,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       displayName: u.displayName || email.split('@')[0],
       phoneNumber: u.phoneNumber || '',
       isAnonymous: false,
+      ...(typeof u.hasPassword === 'boolean' ? { hasPassword: u.hasPassword } : {}),
     };
     apiCache.clear();
     setToken(accessToken);

@@ -43,6 +43,14 @@ function SignupFormContent() {
   // Google accounts arrive without a phone number, which every account needs.
   const phoneRequired = isAuthenticated && !user?.phoneNumber;
   const [profilePhone, setProfilePhone] = useState('');
+  // A new Google account has no password. Asking for one here lets the member later sign in
+  // with their email and password too. Cleared once saved, so a retry does not send it again.
+  const passwordRequired = isAuthenticated && user?.hasPassword === false;
+  const [profilePassword, setProfilePassword] = useState('');
+  const [profileConfirmPassword, setProfileConfirmPassword] = useState('');
+  const [showProfilePassword, setShowProfilePassword] = useState(false);
+  const profilePasswordMatch =
+    profilePassword.length > 0 && profilePassword === profileConfirmPassword;
 
   // Wizard Stage: 1 = Account Credentials, 2 = Safety Profile Onboarding.
   // `?stage=profile` opens straight on step 2, for someone who just confirmed their email or
@@ -234,7 +242,40 @@ function SignupFormContent() {
       return;
     }
 
+    if (passwordRequired) {
+      if (profilePassword.length < 8) {
+        setErrorMsg('Password must be at least 8 characters in length.');
+        return;
+      }
+      if (!/[a-zA-Z]/.test(profilePassword) || !/[\d\W]/.test(profilePassword)) {
+        setErrorMsg('Password must contain letters and at least one number or special character.');
+        return;
+      }
+      if (profilePassword !== profileConfirmPassword) {
+        setErrorMsg('Passwords do not match. Please enter the same password in both fields.');
+        return;
+      }
+    }
+
     setSavingProfile(true);
+
+    // The password goes first: if it fails, they stay here to fix it before anything else is saved.
+    if (passwordRequired) {
+      try {
+        const pw = await api.setPassword(profilePassword);
+        if (!pw.ok) {
+          setErrorMsg(pw.error || 'Could not save your password. Please try again.');
+          setSavingProfile(false);
+          return;
+        }
+        updateStoredUser({ hasPassword: true });
+      } catch {
+        setErrorMsg('Could not save your password. Please check your connection and try again.');
+        setSavingProfile(false);
+        return;
+      }
+    }
+
     try {
       const selectedOcc = occupations.find((o) => o.id === selectedOccupationId);
       const res = await api.updateProfile({
@@ -562,6 +603,83 @@ function SignupFormContent() {
                     </div>
                   )}
 
+                  {/* Password: only for a new Google account, so it can also sign in with email. */}
+                  {passwordRequired && (
+                    <>
+                      <div className="space-y-1.5 text-left">
+                        <label htmlFor="profilePassword" className="block text-xs font-semibold text-slate-700">
+                          Create a Password
+                        </label>
+                        <div className="relative flex items-center">
+                          <div className="absolute left-3.5 pointer-events-none text-slate-400">
+                            <Lock className="h-4 w-4" />
+                          </div>
+                          <input
+                            id="profilePassword"
+                            type={showProfilePassword ? 'text' : 'password'}
+                            autoComplete="new-password"
+                            placeholder="Minimum 8 characters"
+                            value={profilePassword}
+                            onChange={(e) => setProfilePassword(e.target.value)}
+                            required
+                            className="w-full h-12 bg-white border border-slate-300 rounded-xl pl-10 pr-10 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 transition-colors tracking-wide"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowProfilePassword(!showProfilePassword)}
+                            className="absolute right-3 p-1 text-slate-400 hover:text-slate-700 transition-colors focus:outline-none"
+                            aria-label={showProfilePassword ? 'Hide password' : 'Show password'}
+                          >
+                            {showProfilePassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                          </button>
+                        </div>
+                        <p className="text-[11px] text-slate-500 pl-0.5">
+                          Lets you also sign in with {user?.email || 'your email'} and this password. Needs a
+                          letter and at least one number or symbol.
+                        </p>
+                      </div>
+
+                      <div className="space-y-1.5 text-left">
+                        <label htmlFor="profileConfirmPassword" className="block text-xs font-semibold text-slate-700">
+                          Confirm Password
+                        </label>
+                        <div className="relative flex items-center">
+                          <div className="absolute left-3.5 pointer-events-none text-slate-400">
+                            <Lock className="h-4 w-4" />
+                          </div>
+                          <input
+                            id="profileConfirmPassword"
+                            type={showProfilePassword ? 'text' : 'password'}
+                            autoComplete="new-password"
+                            placeholder="••••••••••••"
+                            value={profileConfirmPassword}
+                            onChange={(e) => setProfileConfirmPassword(e.target.value)}
+                            required
+                            className="w-full h-12 bg-white border border-slate-300 rounded-xl pl-10 pr-10 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 transition-colors tracking-wide"
+                          />
+                          {profileConfirmPassword.length > 0 && (
+                            <div className="absolute right-3">
+                              {profilePasswordMatch ? (
+                                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                              ) : (
+                                <AlertCircle className="h-4 w-4 text-amber-500" />
+                              )}
+                            </div>
+                          )}
+                        </div>
+                        {profileConfirmPassword.length > 0 && (
+                          <p
+                            className={`text-[11px] font-semibold pl-1 ${
+                              profilePasswordMatch ? 'text-emerald-700' : 'text-amber-700'
+                            }`}
+                          >
+                            {profilePasswordMatch ? '✓ Passwords match' : '✕ Passwords do not match yet'}
+                          </p>
+                        )}
+                      </div>
+                    </>
+                  )}
+
                   {/* Gender Selection */}
                   <div className="space-y-2 text-left">
                     <label className="block text-xs font-semibold text-slate-700">
@@ -695,8 +813,9 @@ function SignupFormContent() {
                       )}
                     </button>
 
-                    {phoneRequired ? (
-                      // The number is required, so the way out is signing out rather than skipping.
+                    {phoneRequired || passwordRequired ? (
+                      // The number (and, for a Google account, the password) is required, so the
+                      // way out is signing out rather than skipping.
                       <button
                         type="button"
                         onClick={() => {

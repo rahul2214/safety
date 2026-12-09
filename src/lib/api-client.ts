@@ -498,6 +498,13 @@ export const api = {
       body: JSON.stringify({ email: email.trim(), code, newPassword }),
     });
   },
+  /** Gives a first password to an account created with Google. */
+  async setPassword(newPassword: string) {
+    return request<{ message: string }>('/api/auth/set-password', {
+      method: 'POST',
+      body: JSON.stringify({ newPassword }),
+    });
+  },
   async changePassword(currentPassword: string, newPassword: string) {
     return request<{ message: string }>('/api/auth/change-password', {
       method: 'POST',
