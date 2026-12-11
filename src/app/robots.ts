@@ -19,11 +19,18 @@ export default function robots(): MetadataRoute.Robots {
           // '/org' disallow is a prefix match; keep public org pages crawlable explicitly.
           '/organizations',
           '/feed',
+          '/blog',
+          '/blood-donation',
+          '/blood/',
           '/privacy',
+          '/terms',
+          '/child-safety',
           '/support',
+          '/feedback',
           '/emergency',
           '/map',
           '/posts/',
+          '/opengraph-image',
         ],
         disallow: [
           '/admin',

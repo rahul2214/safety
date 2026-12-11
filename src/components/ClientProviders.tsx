@@ -1,11 +1,10 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import { AuthProvider } from '@/lib/auth-context';
 import { ToastProvider } from '@/components/Toast';
 import { AppShell } from '@/components/layout/AppShell';
-import { FakeCallModal } from '@/components/FakeCallModal';
 import { NetworkBanner } from '@/components/NetworkBanner';
 
 interface ClientProvidersProps {
@@ -13,7 +12,6 @@ interface ClientProvidersProps {
 }
 
 export function ClientProviders({ children }: ClientProvidersProps) {
-  const [fakeCallOpen, setFakeCallOpen] = useState(false);
   const pathname = usePathname();
 
   const isPortalRoute =
@@ -23,13 +21,6 @@ export function ClientProviders({ children }: ClientProvidersProps) {
     pathname?.startsWith('/org/');
 
   useEffect(() => {
-    const removeNetlifyHud = () => {
-      const frame = document.getElementById('nl-badge-frame');
-      if (frame) frame.remove();
-      document.querySelectorAll('iframe[title*="Netlify" i]').forEach((el) => el.remove());
-    };
-    removeNetlifyHud();
-
     // Prevent AbortError or background network retry errors from polluting DevTools console
     const handleUnhandledRejection = (event: PromiseRejectionEvent) => {
       if (
@@ -58,9 +49,6 @@ export function ClientProviders({ children }: ClientProvidersProps) {
       <ToastProvider>
         <AppShell>{children}</AppShell>
         <NetworkBanner />
-
-        {/* Global Modals for Fast Emergency Access */}
-        <FakeCallModal isOpen={fakeCallOpen} onClose={() => setFakeCallOpen(false)} />
       </ToastProvider>
     </AuthProvider>
   );

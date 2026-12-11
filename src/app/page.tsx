@@ -11,16 +11,18 @@ import {
 } from '@/lib/seo-schemas';
 
 export const metadata: Metadata = {
-  title: 'Sabhijude — Women & Safety App | Emergency SOS & Live Location',
+  title: {
+    absolute: 'Sabhijude — Free Women Safety App India | 1-Tap SOS & Live GPS',
+  },
   description:
-    'Sabhijude is a personal safety app for women: one tap sends your emergency live location to people you trust, with fake calls and verified community reports.',
+    'Free women and personal safety app in India. Send 1-tap Emergency SOS with live GPS to trusted contacts, trigger realistic fake calls, dial 112/1091/181, and read verified local safety alerts.',
   alternates: {
     canonical: '/',
   },
   openGraph: {
-    title: 'Sabhijude — Women & Safety App | Emergency SOS & Live Location',
+    title: 'Sabhijude — Free Women Safety App India | 1-Tap SOS & Live GPS',
     description:
-      'Sabhijude is a personal safety app for women: one tap sends your emergency live location to people you trust, with fake calls and verified community reports.',
+      'One tap sends your live GPS location to people you trust, plus discreet fake calls, 24/7 India helplines (112, 1091, 181, 1930), and verified community safety alerts.',
     url: SITE_URL,
     type: 'website',
   },

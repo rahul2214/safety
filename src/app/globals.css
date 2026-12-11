@@ -76,16 +76,16 @@
     @apply font-display text-3xl leading-[1.12] font-extrabold tracking-[-0.02em] text-ink sm:text-[2.6rem];
   }
   .btn-brand {
-    @apply inline-flex items-center justify-center gap-2 rounded-full bg-brand px-6 py-3.5 text-sm font-semibold text-white shadow-[0_8px_24px_-8px_rgba(29,91,216,0.6)] transition hover:bg-brand-deep active:scale-[0.98];
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-brand px-6 py-3.5 text-sm font-semibold text-white shadow-[0_8px_24px_-8px_rgba(29,91,216,0.55)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-brand-deep hover:shadow-[0_12px_28px_-8px_rgba(29,91,216,0.65)] active:translate-y-0 active:scale-[0.98];
   }
   .btn-sos {
-    @apply inline-flex items-center justify-center gap-2 rounded-full bg-red-600 px-6 py-3.5 text-sm font-semibold text-white shadow-[0_8px_24px_-8px_rgba(220,38,38,0.65)] transition hover:bg-red-700 active:scale-[0.98];
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-red-600 px-6 py-3.5 text-sm font-semibold text-white ring-1 ring-red-500/30 shadow-[0_10px_28px_-6px_rgba(220,38,38,0.65)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-red-700 hover:shadow-[0_14px_32px_-6px_rgba(220,38,38,0.75)] active:translate-y-0 active:scale-[0.98];
   }
   .btn-ghost {
-    @apply inline-flex items-center justify-center gap-2 rounded-full border border-slate-300 bg-white px-6 py-3.5 text-sm font-semibold text-ink transition hover:border-ink/40 hover:bg-slate-50 active:scale-[0.98];
+    @apply inline-flex items-center justify-center gap-2 rounded-full border border-slate-300/90 bg-white/90 px-6 py-3.5 text-sm font-semibold text-ink backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-ink/40 hover:bg-slate-50 active:translate-y-0 active:scale-[0.98];
   }
   .card-public {
-    @apply rounded-3xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(11,22,48,0.04),0_12px_32px_-16px_rgba(11,22,48,0.12)];
+    @apply rounded-3xl border border-slate-200/80 bg-white/95 shadow-[0_1px_2px_rgba(11,22,48,0.04),0_12px_32px_-16px_rgba(11,22,48,0.12)] transition-all duration-200 hover:border-slate-300/90 hover:shadow-[0_4px_12px_rgba(11,22,48,0.06),0_18px_38px_-16px_rgba(11,22,48,0.16)];
   }
 }
 
@@ -161,20 +161,4 @@ input, select, textarea, button {
     padding: 0 !important;
     max-width: 100% !important;
   }
-}
-
-/* Suppress Netlify HUD / "Powered by Netlify" floating badge */
-#nl-badge-frame,
-iframe[id^="nl-"],
-iframe[title*="Powered by Netlify" i],
-iframe[title*="Netlify" i] {
-  display: none !important;
-  visibility: hidden !important;
-  opacity: 0 !important;
-  pointer-events: none !important;
-  width: 0 !important;
-  height: 0 !important;
-  position: absolute !important;
-  top: -9999px !important;
-  left: -9999px !important;
 }

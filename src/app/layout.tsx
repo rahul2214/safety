@@ -29,21 +29,27 @@ export const metadata: Metadata = {
       (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'https://sabhijude.veltria.in')
   ),
   title: {
-    default: 'Sabhijude — Personal & Community Safety Platform',
+    default: 'Sabhijude — Free Women Safety App India | 1-Tap SOS & Live GPS',
     template: '%s | Sabhijude',
   },
   description:
-    'Sabhijude is a comprehensive personal and community safety platform. Rapid emergency SOS, live GPS location sharing, discreet exit tools, verified incident reporting, and campus security desks.',
+    'Free women and personal safety app for India: 1-tap Emergency SOS with live GPS location sharing, realistic fake calls, 112/1091/181/1930 helplines, anonymous incident alerts & urgent blood requests.',
   keywords: [
+    'women safety app India',
     'personal safety app',
-    'emergency SOS app',
-    'community safety platform',
-    'live location sharing',
-    'fake call app',
-    'workplace safety',
-    'POSH Act compliance',
-    'campus safety management',
-    'neighborhood safety alerts',
+    'emergency SOS app India',
+    'free SOS app',
+    'live GPS location sharing app',
+    'fake call safety app',
+    'women helpline number India 1091',
+    '112 emergency app India',
+    'cyber crime helpline 1930',
+    'POSH Act 2013 guide',
+    'college anti-ragging helpline',
+    'campus safety platform India',
+    'urgent blood request near me',
+    'blood donor finder India',
+    'anonymous safety reporting',
   ],
   authors: [{ name: 'Sabhijude Safety Team', url: 'https://sabhijude.veltria.in' }],
   creator: 'Sabhijude',
@@ -64,29 +70,32 @@ export const metadata: Metadata = {
       'max-snippet': -1,
     },
   },
+  ...(process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
+    ? { verification: { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION } }
+    : {}),
   openGraph: {
     type: 'website',
     locale: 'en_IN',
     url: '/',
     siteName: 'Sabhijude',
-    title: 'Sabhijude — Personal & Community Safety Platform',
+    title: 'Sabhijude — Free Women Safety App India | 1-Tap SOS & Live GPS',
     description:
-      'Personal safety made fast, accessible, and community-powered. Rapid SOS dispatch, live location sharing, discreet fake call exits, and campus security integrations.',
+      'Free 1-tap Emergency SOS with live GPS location sharing, discreet fake call exits, 24/7 India helplines (112, 1091, 181, 1930), and community safety alerts.',
     images: [
       {
-        url: '/icon-512.png',
-        width: 512,
-        height: 512,
-        alt: 'Sabhijude Personal & Community Safety Platform',
+        url: '/opengraph-image',
+        width: 1200,
+        height: 630,
+        alt: 'Sabhijude — Free Women & Personal Safety App India',
       },
     ],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Sabhijude — Personal & Community Safety Platform',
+    title: 'Sabhijude — Free Women Safety App India | 1-Tap SOS & Live GPS',
     description:
-      'Personal safety made fast, accessible, and community-powered. Rapid SOS dispatch, live location sharing, discreet fake call exits, and campus security integrations.',
-    images: ['/icon-512.png'],
+      'Free 1-tap Emergency SOS with live GPS location sharing, discreet fake calls, India emergency helplines, and verified safety alerts.',
+    images: ['/opengraph-image'],
   },
   icons: {
     icon: [

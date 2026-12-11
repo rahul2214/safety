@@ -56,7 +56,9 @@ export function PublicHeader() {
 
       <div
         className={`border-b transition-all duration-300 ${
-          scrolled ? 'border-slate-200 bg-white/90 backdrop-blur-md shadow-[0_4px_20px_-12px_rgba(11,22,48,0.25)]' : 'border-transparent bg-white'
+          scrolled
+            ? 'border-slate-200/90 bg-white/85 backdrop-blur-xl shadow-[0_6px_24px_-12px_rgba(11,22,48,0.22)]'
+            : 'border-slate-100 bg-white/95 backdrop-blur-sm'
         }`}
       >
         <div className="public-container flex h-16 items-center justify-between gap-4">

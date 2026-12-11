@@ -34,6 +34,7 @@ export interface PostItem {
   createdAt?: string;
   incidentDateTime?: string;
   location?: string;
+  proofImageUrl?: string | null;
   severity?: 'CONCERNING' | 'ADVICE_NEEDED' | 'CRITICAL' | 'RESOLVED' | string;
   status?: string;
   postSeverityId?: number;
@@ -305,6 +306,20 @@ export function PostCard({ post }: { post: PostItem }) {
   <p className="text-[15px] text-ink leading-[21px] font-normal line-clamp-4 break-words">
   {post.content}
   </p>
+
+  {post.proofImageUrl && (
+    <div className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-slate-50">
+      <img
+        src={post.proofImageUrl}
+        alt="Attached proof"
+        loading="lazy"
+        className="max-h-64 w-full object-cover"
+      />
+      <span className="absolute bottom-2 left-2 rounded-full bg-ink/75 px-2.5 py-0.5 text-[11px] font-semibold text-white backdrop-blur-sm">
+        Proof attached
+      </span>
+    </div>
+  )}
 
   {/* 3. Chip row (Category, Solved/Open status) */}
   <div className="flex flex-wrap items-center gap-2 pt-0.5">

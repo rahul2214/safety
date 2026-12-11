@@ -3,7 +3,7 @@
  * Handles authentication headers, error normalization, retry logic, and offline caching.
  */
 
-import { apiCache } from './api-cache';
+import { apiCache, isNeverCached } from './api-cache';
 
 const DEFAULT_PROD_API = 'https://safecircle-api-752721321209.asia-south1.run.app';
 
@@ -93,6 +93,8 @@ export interface BackendPost {
   createdAt: string;
   incidentDateTime?: string;
   location?: string;
+  /** Optional proof image stored in Cloudflare R2. */
+  proofImageUrl?: string | null;
   /** Distance from the reader in km. Only present on results from the nearby endpoint. */
   distanceKm?: number | null;
   supportCount: number;
@@ -386,6 +388,8 @@ async function request<T>(
 ): Promise<{ ok: boolean; data?: T; error?: string; status: number; cached?: boolean }> {
   const method = (options.method || 'GET').toUpperCase();
   const isGet = method === 'GET' || method === 'HEAD';
+  // SOS, live location, alerts and notifications are never served from the client cache.
+  if (isGet && isNeverCached(endpoint)) cacheOptions = { ...cacheOptions, skipCache: true };
 
   // ─── Cache Read (Instant 0ms retrieval) ──────────────────────────
   if (isGet && !cacheOptions?.skipCache && !cacheOptions?.forceRefresh) {
@@ -396,8 +400,9 @@ async function request<T>(
   }
 
   const url = `${API_BASE}${endpoint}`;
+  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
   const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
+    ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
     ...getAuthHeader(),
     ...(options.headers as Record<string, string>),
   };
@@ -567,6 +572,15 @@ export const api = {
     return { ok: false, error: res.error, status: res.status, data: [] };
   },
 
+  async uploadPostProofImage(file: File) {
+    const form = new FormData();
+    form.append('file', file);
+    return request<{ url: string }>('/api/posts/upload-proof', {
+      method: 'POST',
+      body: form,
+    });
+  },
+
   async createPost(payload: {
     content: string;
     categoryId: number;
@@ -582,6 +596,8 @@ export const api = {
     /** The pinned place. Optional, and only kept for a Ragging report. */
     latitude?: number;
     longitude?: number;
+    /** Optional proof image URL returned by uploadPostProofImage. */
+    proofImageUrl?: string | null;
     /** Share with this organization's members only. The author must be a member. */
     organizationId?: number | null;
   }) {
@@ -613,6 +629,7 @@ export const api = {
         location: payload.location,
         latitude: payload.latitude,
         longitude: payload.longitude,
+        proofImageUrl: payload.proofImageUrl ?? null,
         organizationId: payload.organizationId ?? null,
       }),
     });
@@ -842,6 +859,21 @@ export const api = {
   },
 
   /** Sets the status of one of the signed-in user's own posts by uuid (e.g. 'RESOLVED'). */
+  async updatePost(
+    uuid: string,
+    payload: {
+      content?: string;
+      location?: string;
+      proofImageUrl?: string | null;
+      removeProofImage?: boolean;
+    }
+  ) {
+    return request<BackendPost>(`/api/posts/${encodeURIComponent(uuid)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+
   async updatePostStatus(uuid: string, status: string) {
     return request<{ status: string; postStatusId: number }>(`/api/posts/${encodeURIComponent(uuid)}/status`, {
       method: 'PATCH',

@@ -5,16 +5,23 @@ import { getBreadcrumbSchema, getArticleSchema } from '@/lib/seo-schemas';
 import { RESOURCES_DATA } from '@/lib/resources-data';
 
 export const metadata: Metadata = {
-  title: 'Safety Guides, POSH Act & Legal Rights in India | Sabhijude',
+  title: 'Women Safety Guides, POSH Act 2013 & BNS Legal Rights India',
   description:
-    'Comprehensive safety guides and legal protections: POSH Act 2013 workplace rights, Bharatiya Nyaya Sanhita (BNS) penal codes, college anti-ragging protocols, and cyber safety.',
+    'Step-by-step safety & legal guides for India: POSH Act 2013 workplace harassment rights, Bharatiya Nyaya Sanhita (BNS) protections, Zero FIR rules, UGC anti-ragging & cyber safety.',
+  keywords: [
+    'POSH Act 2013 guide India',
+    'women legal rights India BNS',
+    'Zero FIR women rights',
+    'UGC anti ragging helpline',
+    'cyber harassment reporting India',
+  ],
   alternates: {
     canonical: '/resources',
   },
   openGraph: {
-    title: 'Safety Guides, POSH Act & Legal Rights in India | Sabhijude',
+    title: 'Women Safety Guides, POSH Act 2013 & BNS Legal Rights | Sabhijude',
     description:
-      'Explore verified safety guides covering workplace POSH compliance, Indian criminal safety laws (BNS), campus regulations, and cyber safety.',
+      'Verified legal and personal safety guides covering POSH Act 2013, BNS criminal safety laws, Zero FIR, campus anti-ragging, and cyber safety in India.',
     url: '/resources',
     type: 'article',
   },

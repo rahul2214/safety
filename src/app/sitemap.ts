@@ -9,36 +9,8 @@ const BASE_URL = (
 export default function sitemap(): MetadataRoute.Sitemap {
   const currentDate = new Date().toISOString();
 
-  // Public indexable routes
+  // Public indexable routes ordered by priority
   return [
-    {
-      url: `${BASE_URL}/blood-donation`,
-      lastModified: currentDate,
-      changeFrequency: 'weekly',
-      priority: 0.9,
-    },
-    {
-      url: `${BASE_URL}/blog`,
-      lastModified: currentDate,
-      changeFrequency: 'weekly',
-      priority: 0.8,
-    },
-    ...BLOG_POSTS.map((p) => ({
-      url: `${BASE_URL}/blog/${p.slug}`,
-      lastModified: `${p.updatedAt}T00:00:00+05:30`,
-      changeFrequency: 'monthly' as const,
-      priority: 0.7,
-    })),
-    // Category pages, only for categories that have published articles (as the pages do).
-    ...CATEGORIES.filter((c) => BLOG_POSTS.some((p) => p.category === c.slug)).map((c) => ({
-      url: `${BASE_URL}/blog/category/${c.slug}`,
-      lastModified: BLOG_POSTS.filter((p) => p.category === c.slug)
-        .map((p) => p.updatedAt)
-        .sort()
-        .reverse()[0] + 'T00:00:00+05:30',
-      changeFrequency: 'weekly' as const,
-      priority: 0.6,
-    })),
     {
       url: `${BASE_URL}/`,
       lastModified: currentDate,
@@ -49,6 +21,18 @@ export default function sitemap(): MetadataRoute.Sitemap {
       url: `${BASE_URL}/emergency`,
       lastModified: currentDate,
       changeFrequency: 'daily',
+      priority: 0.95,
+    },
+    {
+      url: `${BASE_URL}/safety-measures`,
+      lastModified: currentDate,
+      changeFrequency: 'weekly',
+      priority: 0.9,
+    },
+    {
+      url: `${BASE_URL}/blood-donation`,
+      lastModified: currentDate,
+      changeFrequency: 'weekly',
       priority: 0.9,
     },
     {
@@ -58,13 +42,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.9,
     },
     {
-      url: `${BASE_URL}/safety-measures`,
+      url: `${BASE_URL}/resources`,
       lastModified: currentDate,
       changeFrequency: 'weekly',
       priority: 0.85,
     },
     {
-      url: `${BASE_URL}/resources`,
+      url: `${BASE_URL}/blog`,
       lastModified: currentDate,
       changeFrequency: 'weekly',
       priority: 0.85,
@@ -82,6 +66,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.75,
     },
     {
+      url: `${BASE_URL}/map`,
+      lastModified: currentDate,
+      changeFrequency: 'daily',
+      priority: 0.75,
+    },
+    {
       url: `${BASE_URL}/support`,
       lastModified: currentDate,
       changeFrequency: 'monthly',
@@ -94,10 +84,32 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.65,
     },
     {
-      url: `${BASE_URL}/map`,
+      url: `${BASE_URL}/terms`,
       lastModified: currentDate,
-      changeFrequency: 'daily',
+      changeFrequency: 'monthly',
+      priority: 0.55,
+    },
+    {
+      url: `${BASE_URL}/child-safety`,
+      lastModified: currentDate,
+      changeFrequency: 'monthly',
       priority: 0.6,
     },
+    ...BLOG_POSTS.map((p) => ({
+      url: `${BASE_URL}/blog/${p.slug}`,
+      lastModified: `${p.updatedAt}T00:00:00+05:30`,
+      changeFrequency: 'monthly' as const,
+      priority: 0.75,
+    })),
+    // Category pages, only for categories that have published articles (as the pages do).
+    ...CATEGORIES.filter((c) => BLOG_POSTS.some((p) => p.category === c.slug)).map((c) => ({
+      url: `${BASE_URL}/blog/category/${c.slug}`,
+      lastModified: BLOG_POSTS.filter((p) => p.category === c.slug)
+        .map((p) => p.updatedAt)
+        .sort()
+        .reverse()[0] + 'T00:00:00+05:30',
+      changeFrequency: 'weekly' as const,
+      priority: 0.65,
+    })),
   ];
 }

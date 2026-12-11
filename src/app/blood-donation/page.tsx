@@ -12,13 +12,20 @@ import { BloodGroupMatcher } from '@/components/blood/BloodGroupMatcher';
 import { RequestShowcaseVisual } from '@/components/blood/RequestShowcaseVisual';
 
 export const metadata: Metadata = {
-  title: 'Request Blood or Donate Near You',
+  title: 'Urgent Blood Request & Find Blood Donors Near You (Free, Direct)',
   description:
-    'Post a blood request in under a minute. People near the hospital see it and can call you directly. Free, no middlemen. Learn how to request and how to donate.',
+    'Need blood urgently? Post a verified blood request in under 60 seconds. Nearby Sabhijude members within 25 km see your hospital pin and call you directly — 100% free, zero middlemen.',
+  keywords: [
+    'urgent blood requirement near me',
+    'request blood online India',
+    'find blood donors near hospital',
+    'blood donation app India free',
+    'emergency blood donor India',
+  ],
   alternates: { canonical: '/blood-donation' },
   openGraph: {
-    title: 'Help is often a few streets away · Sabhijude blood requests',
-    description: 'Post a blood request in under a minute. People near the hospital can see it and call you directly.',
+    title: 'Urgent Blood Request & Donate Blood Near You | Sabhijude',
+    description: 'Post an urgent blood request in under a minute. Nearby members see your hospital pin and call you directly — 100% free.',
     url: '/blood-donation',
     type: 'website',
   },

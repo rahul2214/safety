@@ -16,6 +16,26 @@ export interface CacheEntry<T> {
   etag?: string;
 }
 
+/**
+ * Safety-critical or live data that must always come from the server, whatever the caller
+ * asks for: SOS, live location and share links, alerts and notifications, blood requests and
+ * the account's standing. A stale copy of any of these could hide an emergency.
+ */
+const NEVER_CACHE = [
+  '/sos',
+  '/location-shares',
+  '/share-links',
+  '/notifications',
+  '/blood-alerts',
+  '/bloodrequests',
+  '/account/status',
+];
+
+export function isNeverCached(url: string): boolean {
+  const lower = url.toLowerCase();
+  return NEVER_CACHE.some((p) => lower.includes(p));
+}
+
 class ApiCache {
   private store = new Map<string, CacheEntry<any>>();
 

@@ -27,6 +27,9 @@ import {
   CornerDownRight,
   Flag,
   Ban,
+  Pencil,
+  ImagePlus,
+  X,
 } from 'lucide-react';
 import { api, type BackendPost, type Solution, type SolutionReply } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
@@ -158,6 +161,91 @@ export function PostDetailClient() {
   }, [postIdentifier, authLoading, isAuthenticated]);
 
   const targetPostUuid = post?.uuid || postIdentifier;
+
+  // Owner edit modal state (text & proof image)
+  const [editOpen, setEditOpen] = useState(false);
+  const [editContent, setEditContent] = useState('');
+  const [editProofFile, setEditProofFile] = useState<File | null>(null);
+  const [editProofPreview, setEditProofPreview] = useState<string | null>(null);
+  const [removeExistingProof, setRemoveExistingProof] = useState(false);
+  const [editSaving, setEditSaving] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
+
+  const openEditModal = () => {
+    if (!post) return;
+    setEditContent(post.content || '');
+    setEditProofFile(null);
+    if (editProofPreview) URL.revokeObjectURL(editProofPreview);
+    setEditProofPreview(null);
+    setRemoveExistingProof(false);
+    setEditError(null);
+    setEditOpen(true);
+  };
+
+  const handleSelectEditProof = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setEditError(null);
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setEditError('Only JPG, PNG, or WebP images are supported.');
+      e.target.value = '';
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setEditError('Image must be 5 MB or smaller.');
+      e.target.value = '';
+      return;
+    }
+    if (editProofPreview) URL.revokeObjectURL(editProofPreview);
+    setEditProofFile(file);
+    setEditProofPreview(URL.createObjectURL(file));
+    setRemoveExistingProof(false);
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!post) return;
+    const trimmed = editContent.trim();
+    if (trimmed.length < 10) {
+      setEditError('Description must be at least 10 characters.');
+      return;
+    }
+
+    setEditSaving(true);
+    setEditError(null);
+    try {
+      let nextProofUrl: string | undefined;
+      if (editProofFile) {
+        const up = await api.uploadPostProofImage(editProofFile);
+        if (!up.ok || !up.data?.url) {
+          setEditError(up.error || 'Could not upload proof image.');
+          setEditSaving(false);
+          return;
+        }
+        nextProofUrl = up.data.url;
+      }
+
+      const res = await api.updatePost(targetPostUuid, {
+        content: trimmed,
+        ...(nextProofUrl ? { proofImageUrl: nextProofUrl } : {}),
+        ...(removeExistingProof && !nextProofUrl ? { removeProofImage: true } : {}),
+      });
+
+      if (!res.ok || !res.data) {
+        setEditError(res.error || 'Could not save changes.');
+        setEditSaving(false);
+        return;
+      }
+
+      setPost(res.data);
+      setEditOpen(false);
+      showToast('Post updated.', 'success');
+    } catch (err: any) {
+      setEditError(err?.message || 'Could not save changes.');
+    } finally {
+      setEditSaving(false);
+    }
+  };
 
   const requireSignIn = (message: string) => {
     if (isAuthenticated) return false;
@@ -508,6 +596,36 @@ export function PostDetailClient() {
 
               {/* Content */}
               <p className="text-lg leading-relaxed text-ink whitespace-pre-wrap break-words">{post.content}</p>
+
+              {/* Proof Image */}
+              {post.proofImageUrl && (
+                <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-50">
+                  <a
+                    href={post.proofImageUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block group"
+                  >
+                    <img
+                      src={post.proofImageUrl}
+                      alt="Attached incident proof"
+                      loading="lazy"
+                      className="max-h-[480px] w-full object-contain bg-slate-100 transition group-hover:opacity-95"
+                    />
+                  </a>
+                  <div className="flex items-center justify-between px-4 py-2 text-xs text-slate-500 border-t border-slate-200 bg-white">
+                    <span className="font-medium text-ink">Attached proof image</span>
+                    <a
+                      href={post.proofImageUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-semibold text-brand hover:underline"
+                    >
+                      Open full image
+                    </a>
+                  </div>
+                </div>
+              )}
 
               {/* Meta chips */}
               <div className="flex flex-wrap gap-2">
@@ -938,6 +1056,14 @@ export function PostDetailClient() {
                 </div>
               </dl>
               <div className="space-y-2 pt-1">
+                <Button
+                  variant="secondary"
+                  className="w-full"
+                  onClick={openEditModal}
+                  leftIcon={<Pencil className="h-4 w-4" />}
+                >
+                  Edit post &amp; proof
+                </Button>
                 {resolved ? (
                   <p className="flex items-center justify-center gap-2 rounded-full bg-emerald-50 py-2.5 text-sm font-semibold text-emerald-700">
                     <CheckCircle2 className="h-4 w-4" /> Resolved
@@ -1135,6 +1261,96 @@ export function PostDetailClient() {
             </Button>
           </div>
         </div>
+      </Modal>
+
+      <Modal
+        isOpen={editOpen}
+        onClose={() => !editSaving && setEditOpen(false)}
+        title="Edit post & proof image"
+      >
+        <form onSubmit={handleSaveEdit} className="space-y-4">
+          {editError && (
+            <div className="rounded-xl bg-red-50 border border-red-200 p-3 text-sm text-red-700">
+              {editError}
+            </div>
+          )}
+
+          <div className="space-y-1.5">
+            <label htmlFor="edit-post-content" className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              Description
+            </label>
+            <textarea
+              id="edit-post-content"
+              rows={5}
+              value={editContent}
+              onChange={(e) => setEditContent(e.target.value)}
+              className="w-full rounded-2xl border border-slate-200 bg-white p-3.5 text-sm text-ink focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand/10"
+              required
+            />
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                Proof photo (optional)
+              </span>
+              <span className="text-[11px] text-slate-400">JPG, PNG, WebP · Max 5 MB</span>
+            </div>
+
+            {editProofPreview || (!removeExistingProof && post.proofImageUrl) ? (
+              <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-50">
+                <img
+                  src={editProofPreview || post.proofImageUrl!}
+                  alt="Proof preview"
+                  className="max-h-52 w-full object-contain bg-slate-100"
+                />
+                <div className="flex items-center justify-between gap-2 px-3 py-2 border-t border-slate-200 bg-white text-xs">
+                  <label className="font-semibold text-brand hover:underline cursor-pointer">
+                    Replace image
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={handleSelectEditProof}
+                      className="hidden"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (editProofPreview) URL.revokeObjectURL(editProofPreview);
+                      setEditProofFile(null);
+                      setEditProofPreview(null);
+                      setRemoveExistingProof(true);
+                    }}
+                    className="inline-flex items-center gap-1 font-semibold text-red-600 hover:underline"
+                  >
+                    <X className="h-3.5 w-3.5" /> Remove photo
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <label className="flex items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-200 hover:border-brand/50 bg-slate-50/70 px-4 py-5 text-sm font-semibold text-ink cursor-pointer transition">
+                <ImagePlus className="h-4 w-4 text-brand" />
+                Upload proof image
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={handleSelectEditProof}
+                  className="hidden"
+                />
+              </label>
+            )}
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="ghost" onClick={() => setEditOpen(false)} disabled={editSaving}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" loading={editSaving}>
+              Save changes
+            </Button>
+          </div>
+        </form>
       </Modal>
     </div>
   );

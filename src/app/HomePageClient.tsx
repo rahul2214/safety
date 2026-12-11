@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import {
   ShieldAlert,
   AlertTriangle,
@@ -26,13 +27,15 @@ import { useToast } from '@/components/Toast';
 import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { PublicLanding } from '@/components/PublicLanding';
-import { SosModal } from '@/components/SosModal';
 import { NearbyRequests } from '@/components/NearbyRequests';
-import { FakeCallModal } from '@/components/FakeCallModal';
 import { api, type Category, type EmergencyContact, type NotificationItem } from '@/lib/api-client';
 import { getCurrentCoordinates, buildEmergencySosText, buildWhatsAppLink } from '@/lib/location';
 import { PostCard, type PostItem } from '@/components/PostCard';
 import { PostCardSkeleton } from '@/components/ui/Skeleton';
+
+// Lazy-load emergency modals on first open to trim initial JS bundle (audit PERF-07).
+const SosModal = dynamic(() => import('@/components/SosModal').then((m) => m.SosModal), { ssr: false });
+const FakeCallModal = dynamic(() => import('@/components/FakeCallModal').then((m) => m.FakeCallModal), { ssr: false });
 
 function greeting() {
   const h = new Date().getHours();
@@ -179,8 +182,8 @@ export function HomePageClient() {
           onOpenSos={() => setSosModalOpen(true)}
           onOpenFakeCall={() => setFakeCallOpen(true)}
         />
-        <SosModal isOpen={sosModalOpen} onClose={() => setSosModalOpen(false)} />
-        <FakeCallModal isOpen={fakeCallOpen} onClose={() => setFakeCallOpen(false)} />
+        {sosModalOpen && <SosModal isOpen={sosModalOpen} onClose={() => setSosModalOpen(false)} />}
+        {fakeCallOpen && <FakeCallModal isOpen={fakeCallOpen} onClose={() => setFakeCallOpen(false)} />}
       </>
     );
   }
@@ -409,7 +412,7 @@ export function HomePageClient() {
         </Link>
       </section>
 
-      <FakeCallModal isOpen={fakeCallOpen} onClose={() => setFakeCallOpen(false)} />
+      {fakeCallOpen && <FakeCallModal isOpen={fakeCallOpen} onClose={() => setFakeCallOpen(false)} />}
     </div>
   );
 }

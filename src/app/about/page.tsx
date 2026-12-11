@@ -5,14 +5,14 @@ import { getBreadcrumbSchema, getFaqSchema } from '@/lib/seo-schemas';
 import { FAQ_LIST } from '@/lib/about-data';
 
 export const metadata: Metadata = {
-  title: 'About Sabhijude | Mission, Principles & Safety Network',
+  title: 'About Sabhijude — Privacy-First Women & Community Safety Mission',
   description:
-    'Discover why Sabhijude was built: a privacy-first, community-powered personal safety platform offering emergency SOS dispatch, discreet tools, and verified safety defense.',
+    'Learn how Sabhijude protects women, students, and communities across India with free 1-tap SOS, live GPS sharing, discreet fake calls, and privacy-first anonymous reporting.',
   alternates: {
     canonical: '/about',
   },
   openGraph: {
-    title: 'About Sabhijude | Mission, Principles & Safety Network',
+    title: 'About Sabhijude — Privacy-First Personal & Community Safety',
     description:
       'A privacy-first personal safety network delivering rapid emergency SOS alerts, live location sharing, and discreet protection for everyone.',
     url: '/about',

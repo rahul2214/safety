@@ -4,16 +4,22 @@ import { JsonLd } from '@/components/seo/JsonLd';
 import { getBreadcrumbSchema } from '@/lib/seo-schemas';
 
 export const metadata: Metadata = {
-  title: 'Campus & Workplace Safety Platform | Sabhijude for Organizations',
+  title: 'Campus & Workplace Safety Command Platform for Colleges & Companies',
   description:
-    'Equip your university, college, or corporate campus with real-time geofenced incident dispatch, dedicated security desks, and verified member safety with Sabhijude.',
+    'Equip your university, college, or corporate office with live SOS dispatch consoles, anonymous incident reporting, campus emergency broadcasts & POSH safety compliance.',
+  keywords: [
+    'campus safety software India',
+    'college security SOS platform',
+    'workplace safety platform POSH',
+    'university emergency broadcast system',
+  ],
   alternates: {
     canonical: '/organization-request',
   },
   openGraph: {
-    title: 'Campus & Workplace Safety Platform | Sabhijude for Organizations',
+    title: 'Campus & Workplace Safety Command Platform | Sabhijude',
     description:
-      'Empower on-ground campus security with geofenced incident dispatch, anonymous reporting, and real-time response consoles.',
+      'Live SOS dispatch consoles, anonymous incident reporting, and campus-wide safety broadcasts for colleges and workplaces.',
     url: '/organization-request',
     type: 'website',
   },

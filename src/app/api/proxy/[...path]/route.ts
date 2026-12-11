@@ -19,7 +19,8 @@ const BACKEND_URL =
 const BACKEND_ORIGIN = new URL(BACKEND_URL).origin;
 
 const ALLOWED_METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
-const MAX_BODY_BYTES = 1024 * 1024; // 1 MB
+const MAX_BODY_BYTES = 1024 * 1024; // 1 MB for JSON
+const MAX_UPLOAD_BODY_BYTES = 6 * 1024 * 1024; // 6 MB for proof image uploads
 const MAX_CACHE_ENTRIES = 200;
 const PUBLIC_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
@@ -209,8 +210,12 @@ async function handleProxy(
 
   let rawBody: ArrayBuffer | undefined;
   if (method !== 'GET') {
+    const bodyLimit =
+      target.pathname.toLowerCase() === '/api/posts/upload-proof'
+        ? MAX_UPLOAD_BODY_BYTES
+        : MAX_BODY_BYTES;
     const declaredLength = Number(request.headers.get('content-length') || '0');
-    if (declaredLength > MAX_BODY_BYTES) {
+    if (declaredLength > bodyLimit) {
       return badRequest('Request body too large', 413);
     }
     try {
@@ -218,7 +223,7 @@ async function handleProxy(
     } catch {
       rawBody = undefined;
     }
-    if (rawBody && rawBody.byteLength > MAX_BODY_BYTES) {
+    if (rawBody && rawBody.byteLength > bodyLimit) {
       return badRequest('Request body too large', 413);
     }
     if (rawBody && rawBody.byteLength === 0) rawBody = undefined;
@@ -262,14 +267,23 @@ async function handleProxy(
       }
     }
 
+    // Pass the API's own caching decision through: no-store for anything personal or live
+    // (its default), public max-age only on endpoints it marks shareable. Without this the
+    // browser could not reuse even the public answers it was allowed to keep.
+    const cacheControl = backendRes.headers.get('cache-control') || 'no-store';
+    const vary = backendRes.headers.get('vary');
+    const passHeaders: Record<string, string> = { 'Cache-Control': cacheControl };
+    if (vary) passHeaders['Vary'] = vary;
+
     if (isJson) {
       const data = await backendRes.json().catch(() => ({}));
-      return NextResponse.json(data, { status: backendRes.status });
+      return NextResponse.json(data, { status: backendRes.status, headers: passHeaders });
     } else {
       const body = await backendRes.arrayBuffer();
+      if (contentTypeHeader) passHeaders['content-type'] = contentTypeHeader;
       return new NextResponse(body.byteLength > 0 ? body : null, {
         status: backendRes.status,
-        headers: contentTypeHeader ? { 'content-type': contentTypeHeader } : undefined,
+        headers: passHeaders,
       });
     }
   } catch (err: any) {

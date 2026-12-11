@@ -4,16 +4,22 @@ import { JsonLd } from '@/components/seo/JsonLd';
 import { getBreadcrumbSchema } from '@/lib/seo-schemas';
 
 export const metadata: Metadata = {
-  title: 'Interactive Safety Map & Incident Zones | Sabhijude',
+  title: 'Nearby Police Stations, 24/7 Hospitals & Live Safety Map',
   description:
-    'Explore verified neighborhood safety zones, local police stations, 24/7 hospitals, women shelters, and live incident markers across India on Sabhijude.',
+    'Find the nearest police stations, 24/7 hospitals, safe zones, and verified community incident markers around your live location across India.',
+  keywords: [
+    'nearest police station near me',
+    '24/7 hospital near me',
+    'women safety map India',
+    'safe zones map near me',
+  ],
   alternates: {
     canonical: '/map',
   },
   openGraph: {
-    title: 'Interactive Safety Map & Incident Zones | Sabhijude',
+    title: 'Nearby Police Stations, 24/7 Hospitals & Safety Map | Sabhijude',
     description:
-      'Explore verified safety zones, police stations, 24/7 hospitals, and live incident markers.',
+      'Explore nearby police stations, 24/7 hospitals, safe zones, and verified incident markers.',
     url: '/map',
     type: 'website',
   },

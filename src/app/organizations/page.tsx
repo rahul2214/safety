@@ -5,7 +5,6 @@ import Link from 'next/link';
 import {
   Building2,
   Plus,
-  Shield,
   ShieldCheck,
   AlertTriangle,
   Clock,
@@ -14,42 +13,190 @@ import {
   Download,
   Trash2,
   LogOut,
-  ChevronRight,
-  ExternalLink,
   Info,
   RefreshCw,
-  HelpCircle,
-  Eye,
-  UserCheck,
   Phone,
-  User
+  User,
+  MapPin,
+  SlidersHorizontal,
+  Check,
+  Minus,
+  KeyRound,
+  GraduationCap,
+  Briefcase,
+  Home,
+  ChevronDown,
 } from 'lucide-react';
-import {
-  apiClient,
-  type UserOrganizationConnection,
-  type OrgConsentItem,
-  type DpdpExportResult
-} from '@/lib/api-client';
+import { apiClient, type UserOrganizationConnection } from '@/lib/api-client';
+import { Button } from '@/components/ui/Button';
+import { Modal } from '@/components/ui/Modal';
+import { Skeleton } from '@/components/ui/Skeleton';
+import { useToast } from '@/components/Toast';
 
-const SCOPE_DETAILS: Record<string, { label: string; desc: string; icon: any }> = {
+const SCOPE_DETAILS: Record<string, { label: string; short: string; desc: string; icon: any }> = {
   profile: {
-    label: 'Profile Identification',
-    desc: 'Allows organization safety officers to view your real name and avatar instead of an anonymized placeholder.',
+    label: 'Your name and photo',
+    short: 'Name & photo',
+    desc: 'Safety officers see your real name and photo instead of an anonymous placeholder.',
     icon: User,
   },
   contact_info: {
-    label: 'Emergency Contact Info',
-    desc: 'Allows your organisation’s safety team to see your phone number and verified email so they can reach you.',
+    label: 'Phone number and email',
+    short: 'Phone & email',
+    desc: 'Your organisation’s safety team can see your phone number and verified email so they can reach you.',
     icon: Phone,
   },
   location_sharing: {
-    label: 'Continuous Location Sharing',
-    desc: 'Allows campus safety officers to view your live location during campus hours for preventive security patrols.',
-    icon: ShieldCheck,
+    label: 'Live location during campus hours',
+    short: 'Live location',
+    desc: 'Campus safety officers can see your live location during campus hours for preventive patrols.',
+    icon: MapPin,
   },
 };
 
+const SCOPE_KEYS = Object.keys(SCOPE_DETAILS);
+
+function orgTypeIcon(type?: string) {
+  const t = (type || '').toLowerCase();
+  if (t.includes('college') || t.includes('school') || t.includes('univ') || t.includes('campus')) return GraduationCap;
+  if (t.includes('company') || t.includes('work') || t.includes('corporate')) return Briefcase;
+  if (t.includes('resid') || t.includes('society') || t.includes('apartment')) return Home;
+  return Building2;
+}
+
+function formatDate(value?: string) {
+  if (!value) return 'Recently';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return 'Recently';
+  return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function formatRole(role?: string) {
+  if (!role) return 'Member';
+  const r = role.toLowerCase().replace(/_/g, ' ');
+  return r.charAt(0).toUpperCase() + r.slice(1);
+}
+
+/** A small on/off switch, matching the brand blue. */
+function Toggle({
+  checked,
+  disabled,
+  label,
+  onChange,
+}: {
+  checked: boolean;
+  disabled?: boolean;
+  label: string;
+  onChange: (next: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 ${
+        checked ? 'bg-brand' : 'bg-slate-200'
+      } ${disabled ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}
+    >
+      <span
+        className={`inline-block h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${
+          checked ? 'translate-x-[22px]' : 'translate-x-0.5'
+        }`}
+      />
+    </button>
+  );
+}
+
+/** One permission row with an icon, a description and a switch. */
+function ScopeRow({
+  scope,
+  checked,
+  locked,
+  onChange,
+}: {
+  scope: string;
+  checked: boolean;
+  locked?: boolean;
+  onChange: (next: boolean) => void;
+}) {
+  const info = SCOPE_DETAILS[scope];
+  const Icon = info.icon;
+  return (
+    <div className="flex items-start gap-3.5 rounded-2xl border border-slate-200/80 bg-white p-4">
+      <div
+        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+          checked ? 'bg-brand-tint text-brand' : 'bg-mist text-slate-400'
+        }`}
+      >
+        <Icon className="h-4 w-4" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="text-sm font-semibold text-ink">{info.label}</div>
+        <p className="mt-0.5 text-xs leading-relaxed text-slate-500">{info.desc}</p>
+        {locked && (
+          <p className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-slate-400">
+            <Lock className="h-3 w-3" />
+            Required while you are a member
+          </p>
+        )}
+      </div>
+      <Toggle checked={checked} disabled={locked} label={info.label} onChange={onChange} />
+    </div>
+  );
+}
+
+function StatusPill({ org }: { org: UserOrganizationConnection }) {
+  const isPending = org.status?.toLowerCase() === 'pending';
+  const isSuspended = org.orgStatus?.toLowerCase() === 'suspended';
+  if (isPending) {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800 ring-1 ring-amber-200">
+        <Clock className="h-3 w-3" />
+        Awaiting approval
+      </span>
+    );
+  }
+  if (isSuspended) {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-1 text-[11px] font-semibold text-red-700 ring-1 ring-red-200">
+        <AlertTriangle className="h-3 w-3" />
+        Suspended
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200">
+      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+      Connected
+    </span>
+  );
+}
+
+function OrgCardSkeleton() {
+  return (
+    <div className="rounded-3xl border border-slate-200/80 bg-white p-6 space-y-5">
+      <div className="flex items-center gap-4">
+        <Skeleton className="h-12 w-12 rounded-2xl" />
+        <div className="flex-1 space-y-2">
+          <Skeleton className="h-4 w-1/2" />
+          <Skeleton className="h-3 w-1/3" />
+        </div>
+      </div>
+      <div className="flex gap-2">
+        <Skeleton className="h-7 w-24 rounded-full" />
+        <Skeleton className="h-7 w-24 rounded-full" />
+        <Skeleton className="h-7 w-24 rounded-full" />
+      </div>
+      <Skeleton className="h-9 w-full rounded-full" />
+    </div>
+  );
+}
+
 export default function UserOrganizationsPage() {
+  const { showToast } = useToast();
   const [orgs, setOrgs] = useState<UserOrganizationConnection[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -73,7 +220,7 @@ export default function UserOrganizationsPage() {
   const [consentModalOpen, setConsentModalOpen] = useState(false);
   const [activeConsents, setActiveConsents] = useState<Record<string, boolean>>({});
   const [updatingConsents, setUpdatingConsents] = useState(false);
-  const [consentMessage, setConsentMessage] = useState<string | null>(null);
+  const [consentMessage, setConsentMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
   // Leave / Erase State
   const [actionOrg, setActionOrg] = useState<UserOrganizationConnection | null>(null);
@@ -81,6 +228,25 @@ export default function UserOrganizationsPage() {
   const [isEraseModalOpen, setIsEraseModalOpen] = useState(false);
   const [performingAction, setPerformingAction] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+
+  // Which card's "More" menu is open
+  const [menuOrgId, setMenuOrgId] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (menuOrgId === null) return;
+    const close = (e: MouseEvent) => {
+      if (!(e.target as HTMLElement).closest('[data-org-menu]')) setMenuOrgId(null);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOrgId(null);
+    };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [menuOrgId]);
 
   const loadOrganizations = async (showRefresh = false) => {
     if (showRefresh) setRefreshing(true); else setLoading(true);
@@ -101,6 +267,12 @@ export default function UserOrganizationsPage() {
     loadOrganizations();
   }, []);
 
+  const openJoin = () => {
+    setJoinError(null);
+    setJoinSuccess(null);
+    setIsJoinOpen(true);
+  };
+
   const handleOpenConsents = (org: UserOrganizationConnection) => {
     setSelectedOrg(org);
     const map: Record<string, boolean> = {};
@@ -109,7 +281,7 @@ export default function UserOrganizationsPage() {
     org.consents.forEach((c) => {
       if (c.scope in SCOPE_DETAILS) map[c.scope] = c.isGranted;
     });
-    ['profile', 'contact_info', 'location_sharing'].forEach((s) => {
+    SCOPE_KEYS.forEach((s) => {
       if (map[s] === undefined) map[s] = false;
     });
     setActiveConsents(map);
@@ -131,11 +303,10 @@ export default function UserOrganizationsPage() {
     setUpdatingConsents(false);
 
     if (res.ok && res.data) {
-      setConsentMessage('Consent permissions updated immediately.');
-      // Refresh list
+      setConsentMessage({ ok: true, text: 'Saved. Your changes take effect right away.' });
       loadOrganizations(true);
     } else {
-      setConsentMessage(res.error || 'Failed to update consents.');
+      setConsentMessage({ ok: false, text: res.error || 'Failed to update consents.' });
     }
   };
 
@@ -163,9 +334,9 @@ export default function UserOrganizationsPage() {
     if (res.ok) {
       const data = res.data as any;
       if (data?.isPendingApproval) {
-        setJoinSuccess('Join request submitted! An organization administrator will review your application.');
+        setJoinSuccess('Request sent. An administrator of the organisation will review it.');
       } else {
-        setJoinSuccess('Joined organization successfully!');
+        setJoinSuccess('You have joined the organisation.');
       }
       setJoinCode('');
       loadOrganizations(true);
@@ -189,7 +360,7 @@ export default function UserOrganizationsPage() {
       downloadAnchor.click();
       downloadAnchor.remove();
     } else {
-      alert(res.error || 'Failed to export data.');
+      showToast(res.error || 'Failed to export data.', 'error');
     }
   };
 
@@ -228,549 +399,461 @@ export default function UserOrganizationsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 pb-16">
-      {/* Top Banner / Header */}
-      <div className="bg-[#1e293b] text-white border-b border-slate-700">
-        <div className="max-w-6xl mx-auto px-0 sm:px-6 py-8">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-700/60 text-blue-200 text-xs font-medium mb-3">
-                <ShieldCheck className="w-4 h-4 text-orange-400" />
-                Verified Campus & Workplace Safety Network
-              </div>
-              <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-[-0.02em] text-white">
-                My Connected Organisations
-              </h1>
-              <p className="mt-1 text-sm sm:text-base text-blue-200 max-w-2xl">
-                Connect securely with your university, company, or residential campus for localized safety alerts,
-                rapid SOS responder dispatch, and full data consent autonomy under the DPDP Act 2023.
-              </p>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <button
-                onClick={() => loadOrganizations(true)}
-                disabled={loading || refreshing}
-                className="p-2.5 rounded-xl bg-blue-800/80 hover:bg-blue-700 text-blue-200 hover:text-white transition border border-blue-700/60"
-                title="Refresh Organizations"
-              >
-                <RefreshCw className={`w-5 h-5 ${refreshing ? 'animate-spin' : ''}`} />
-              </button>
-              <button
-                onClick={() => {
-                  setJoinError(null);
-                  setJoinSuccess(null);
-                  setIsJoinOpen(true);
-                }}
-                className="flex items-center gap-2 px-5 py-2.5 bg-orange-600 hover:bg-orange-500 active:bg-orange-700 text-white font-semibold rounded-xl shadow-lg shadow-orange-600/25 transition transform active:scale-95"
-              >
-                <Plus className="w-5 h-5" />
-                <span>Join Organisation</span>
-              </button>
-            </div>
-          </div>
+    <div className="max-w-5xl mx-auto space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-slate-200">
+        <div>
+          <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-[-0.02em] text-ink">
+            My organisations
+          </h1>
+          <p className="mt-1 text-sm text-slate-500 max-w-xl">
+            Your college, workplace or residential campus. Get their safety updates, and choose exactly what
+            they can see about you.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => loadOrganizations(true)}
+            disabled={loading || refreshing}
+            className="h-[42px] w-[42px] flex items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 hover:text-ink hover:border-slate-300 transition disabled:opacity-50"
+            title="Refresh"
+            aria-label="Refresh organisations"
+          >
+            <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
+          </button>
+          <Button variant="primary" onClick={openJoin} leftIcon={<Plus className="h-4 w-4" />}>
+            Join organisation
+          </Button>
         </div>
       </div>
 
-      {/* Main Content Area */}
-      <div className="max-w-6xl mx-auto px-0 sm:px-6 py-8">
-        {error && (
-          <div className="mb-6 p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 flex items-start gap-3">
-            <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
-            <div className="flex-1 text-sm font-medium">{error}</div>
-            <button
-              onClick={() => loadOrganizations(true)}
-              className="text-xs bg-rose-200/60 hover:bg-rose-200 text-rose-900 px-3 py-1 rounded-md font-semibold"
-            >
-              Retry
-            </button>
-          </div>
-        )}
+      {/* Privacy promise */}
+      <div className="flex items-start gap-3 rounded-2xl border border-blue-100 bg-brand-tint/60 px-4 py-3.5">
+        <ShieldCheck className="h-5 w-5 shrink-0 text-brand mt-0.5" />
+        <p className="text-sm leading-relaxed text-slate-700">
+          <span className="font-semibold text-ink">Your SOS alerts stay private.</span> Organisations only see
+          what you allow below, and you can change or withdraw it any time under the DPDP Act 2023.
+        </p>
+      </div>
 
-        {loading ? (
-          <div className="py-20 flex flex-col items-center justify-center text-slate-500">
-            <RefreshCw className="w-8 h-8 text-blue-600 animate-spin mb-3" />
-            <p className="text-sm font-medium">Loading your organisation connections...</p>
-          </div>
-        ) : orgs.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center shadow-sm max-w-xl mx-auto mt-6">
-            <div className="w-16 h-16 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center mx-auto mb-4 border border-blue-100">
-              <Building2 className="w-8 h-8" />
+      {error && (
+        <div className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-red-800">
+          <AlertTriangle className="h-5 w-5 shrink-0 text-red-600 mt-0.5" />
+          <div className="flex-1 text-sm font-medium">{error}</div>
+          <Button variant="outline" size="sm" onClick={() => loadOrganizations(true)}>
+            Try again
+          </Button>
+        </div>
+      )}
+
+      {loading ? (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <OrgCardSkeleton />
+          <OrgCardSkeleton />
+        </div>
+      ) : orgs.length === 0 ? (
+        !error && (
+          <div className="rounded-3xl border-2 border-dashed border-slate-200 bg-white px-6 py-12 sm:py-16 text-center">
+            <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-tint text-brand">
+              <Building2 className="h-7 w-7" />
             </div>
-            <h3 className="text-lg font-bold text-slate-900">No Organisations Connected</h3>
-            <p className="text-sm text-slate-600 mt-2 max-w-md mx-auto">
-              You have not joined any campus or workplace organization yet. Enter your university or company join code
-              or invitation link to receive emergency alerts.
+            <h2 className="font-display text-xl font-bold text-ink">You haven’t joined an organisation yet</h2>
+            <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-slate-500">
+              Ask your college, HR team or campus safety coordinator for a join code or invite link, then add it
+              here to get their safety updates.
             </p>
-            <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
-              <button
-                onClick={() => setIsJoinOpen(true)}
-                className="w-full sm:w-auto px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-xl transition"
-              >
-                Join with Code or Link
-              </button>
+            <div className="mt-7 flex flex-col sm:flex-row items-center justify-center gap-3">
+              <Button variant="primary" onClick={openJoin} leftIcon={<KeyRound className="h-4 w-4" />}>
+                Enter a join code
+              </Button>
               <Link
                 href="/organization-request"
-                className="w-full sm:w-auto px-6 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-medium rounded-xl transition"
+                className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-full border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-ink transition hover:border-slate-300 hover:bg-mist"
               >
-                Register an Organisation
+                Register your organisation
               </Link>
             </div>
           </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {orgs.map((org) => {
-              const isPending = org.status?.toLowerCase() === 'pending';
-              const isSuspended = org.orgStatus?.toLowerCase() === 'suspended';
-              const activeConsentsCount = org.consents.filter((c) => c.isGranted).length;
+        )
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          {orgs.map((org) => {
+            const isPending = org.status?.toLowerCase() === 'pending';
+            const isSuspended = org.orgStatus?.toLowerCase() === 'suspended';
+            const granted = new Set(org.consents.filter((c) => c.isGranted).map((c) => c.scope));
+            const TypeIcon = orgTypeIcon(org.organizationType);
 
-              return (
-                <div
-                  key={org.organizationId}
-                  className="bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition overflow-hidden flex flex-col"
-                >
-                  {/* Card Header */}
-                  <div className="p-4 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                    <div className="flex items-center gap-3.5 min-w-0">
-                      <div className="w-12 h-12 rounded-xl bg-brand text-white flex items-center justify-center font-bold text-lg shadow-sm">
-                        {org.organizationName.slice(0, 2).toUpperCase()}
-                      </div>
-                      <div className="min-w-0">
-                        <h3 className="font-bold text-slate-900 text-lg leading-snug">
-                          {org.organizationName}
-                        </h3>
-                        <div className="flex flex-wrap items-center gap-2 mt-1">
-                          <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-medium uppercase tracking-wider">
-                            {org.organizationType || 'Campus'}
-                          </span>
-                          <span className="text-xs text-slate-400">•</span>
-                          <span className="text-xs text-slate-500 font-mono break-all">
-                            {org.organizationSlug}
-                          </span>
-                        </div>
+            return (
+              <article
+                key={org.organizationId}
+                className="flex flex-col rounded-3xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(11,22,48,0.04)] transition hover:shadow-[0_1px_2px_rgba(11,22,48,0.04),0_12px_32px_-16px_rgba(11,22,48,0.15)]"
+              >
+                {/* Identity */}
+                <div className="flex items-start gap-4 p-5 sm:p-6">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-brand-tint text-brand font-display text-base font-extrabold">
+                    {org.organizationName.slice(0, 2).toUpperCase()}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-3">
+                      <h2 className="font-display text-lg font-bold leading-snug text-ink">
+                        {org.organizationName}
+                      </h2>
+                      <div className="shrink-0 pt-0.5">
+                        <StatusPill org={org} />
                       </div>
                     </div>
-
-                    {/* Status Badge */}
-                    <div>
-                      {isPending ? (
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
-                          <Clock className="w-3.5 h-3.5 text-amber-600" />
-                          Pending Approval
-                        </span>
-                      ) : isSuspended ? (
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-800 border border-rose-200">
-                          <AlertTriangle className="w-3.5 h-3.5 text-rose-600" />
-                          Org Suspended
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                          Connected
-                        </span>
-                      )}
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
+                      <span className="inline-flex items-center gap-1 capitalize">
+                        <TypeIcon className="h-3.5 w-3.5" />
+                        {org.organizationType || 'Campus'}
+                      </span>
+                      <span className="text-slate-300">•</span>
+                      <span>{formatRole(org.role)}</span>
+                      <span className="text-slate-300">•</span>
+                      <span>{isPending ? 'Requested' : 'Joined'} {formatDate(org.joinedAt)}</span>
                     </div>
                   </div>
+                </div>
 
-                  {/* Card Body */}
-                  <div className="p-6 flex-1 flex flex-col justify-between gap-4">
-                    <div className="grid grid-cols-2 gap-3 text-sm">
-                      <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
-                        <span className="text-xs text-slate-500 font-medium block">Your Role</span>
-                        <span className="font-semibold text-slate-900 mt-0.5 block capitalize">
-                          {org.role.toLowerCase().replace('_', ' ')}
-                        </span>
-                      </div>
-                      <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
-                        <span className="text-xs text-slate-500 font-medium block">Connected Since</span>
-                        <span className="font-semibold text-slate-900 mt-0.5 block">
-                          {org.joinedAt ? new Date(org.joinedAt).toLocaleDateString() : 'Recent'}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Privacy & Consents Summary */}
-                    <div className="bg-blue-50/60 border border-blue-100 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3">
-                      <div className="flex items-center gap-2.5">
-                        <Shield className="w-5 h-5 text-blue-600 shrink-0" />
-                        <div>
-                          <div className="text-xs font-bold text-blue-900">
-                            Privacy & Consent Shields
-                          </div>
-                          <div className="text-xs text-blue-700">
-                            {activeConsentsCount} of {org.consents.length || 4} data permissions active
-                          </div>
-                        </div>
-                      </div>
-                      <button
-                        onClick={() => handleOpenConsents(org)}
-                        className="shrink-0 text-xs font-semibold text-blue-700 hover:text-blue-900 bg-white px-3 py-1.5 rounded-lg border border-blue-200 hover:border-blue-300 shadow-sm transition"
-                      >
-                        Manage Toggles
-                      </button>
-                    </div>
-
-                    {/* Pending Notice */}
-                    {isPending && (
-                      <div className="text-xs bg-amber-50 border border-amber-200 text-amber-800 p-3 rounded-xl flex items-start gap-2">
-                        <Info className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                {/* Notices */}
+                {(isPending || isSuspended) && (
+                  <div className="px-5 sm:px-6 -mt-1 mb-4">
+                    {isPending ? (
+                      <div className="flex items-start gap-2 rounded-xl bg-amber-50 px-3.5 py-2.5 text-xs leading-relaxed text-amber-900">
+                        <Info className="h-4 w-4 shrink-0 text-amber-600 mt-px" />
                         <span>
-                          Your join request has been sent to the organization administrators. You will be able to access
-                          campus emergency broadcasts once approved.
+                          Your request is with the organisation’s admins. You’ll start getting their safety updates
+                          once they approve it.
                         </span>
+                      </div>
+                    ) : (
+                      <div className="flex items-start gap-2 rounded-xl bg-red-50 px-3.5 py-2.5 text-xs leading-relaxed text-red-800">
+                        <AlertTriangle className="h-4 w-4 shrink-0 text-red-600 mt-px" />
+                        <span>This organisation is suspended, so its safety updates are paused for now.</span>
                       </div>
                     )}
                   </div>
+                )}
 
-                  {/* Card Footer Actions */}
-                  <div className="p-4 bg-slate-50/80 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+                {/* What they can see */}
+                <div className="mx-5 sm:mx-6 mb-5 rounded-2xl bg-mist p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500">
+                      What they can see
+                    </span>
+                    <span className="text-[11px] font-medium text-slate-400">
+                      {SCOPE_KEYS.filter((k) => granted.has(k)).length} of {SCOPE_KEYS.length} shared
+                    </span>
+                  </div>
+                  <ul className="mt-3 flex flex-wrap gap-2">
+                    {SCOPE_KEYS.map((key) => {
+                      const on = granted.has(key);
+                      return (
+                        <li
+                          key={key}
+                          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium ${
+                            on
+                              ? 'border border-slate-200 bg-white text-ink'
+                              : 'border border-dashed border-slate-300 text-slate-400'
+                          }`}
+                        >
+                          {on ? (
+                            <Check className="h-3.5 w-3.5 text-emerald-600" />
+                          ) : (
+                            <Minus className="h-3.5 w-3.5" />
+                          )}
+                          {SCOPE_DETAILS[key].short}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+
+                {/* Actions */}
+                <div className="mt-auto flex items-center justify-between gap-2 px-5 sm:px-6 py-4 border-t border-slate-100">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleOpenConsents(org)}
+                    leftIcon={<SlidersHorizontal className="h-3.5 w-3.5" />}
+                  >
+                    Manage permissions
+                  </Button>
+                  <div className="relative" data-org-menu>
                     <button
-                      onClick={() => handleExportData(org)}
-                      className="inline-flex items-center gap-1.5 text-slate-600 hover:text-slate-900 font-medium min-h-10 px-2.5 py-1.5 rounded-lg hover:bg-slate-200/60 transition"
-                      title="Download DPDP Act Section 11 Data Report"
+                      type="button"
+                      onClick={() => setMenuOrgId(menuOrgId === org.organizationId ? null : org.organizationId)}
+                      aria-haspopup="menu"
+                      aria-expanded={menuOrgId === org.organizationId}
+                      className="inline-flex min-h-[34px] items-center gap-1 rounded-full px-3 text-xs font-semibold text-slate-600 transition hover:bg-mist hover:text-ink"
                     >
-                      <Download className="w-4 h-4 text-slate-500" />
-                      <span>Export Data</span>
+                      More
+                      <ChevronDown className={`h-3.5 w-3.5 transition-transform ${menuOrgId === org.organizationId ? 'rotate-180' : ''}`} />
                     </button>
-
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => {
-                          setActionOrg(org);
-                          setActionError(null);
-                          setIsEraseModalOpen(true);
-                        }}
-                        className="inline-flex items-center gap-1.5 text-rose-600 hover:text-rose-700 font-medium p-1.5 rounded-lg hover:bg-rose-50 transition"
-                        title="Right to Erasure (DPDP Act 2023)"
+                    {menuOrgId === org.organizationId && (
+                      <div
+                        role="menu"
+                        className="absolute right-0 bottom-full mb-2 z-20 w-60 overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-[0_20px_50px_-20px_rgba(11,22,48,0.35)]"
                       >
-                        <Trash2 className="w-4 h-4" />
-                        <span>Erase & Leave</span>
-                      </button>
-                      <button
-                        onClick={() => {
-                          setActionOrg(org);
-                          setActionError(null);
-                          setIsLeaveModalOpen(true);
-                        }}
-                        className="inline-flex items-center gap-1.5 text-slate-600 hover:text-slate-900 font-medium min-h-10 px-2.5 py-1.5 rounded-lg hover:bg-slate-200/60 transition"
-                        title="Leave this organization"
-                      >
-                        <LogOut className="w-4 h-4 text-slate-500" />
-                        <span>Leave</span>
-                      </button>
-                    </div>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setMenuOrgId(null);
+                            handleExportData(org);
+                          }}
+                          className="flex w-full items-start gap-2.5 rounded-xl px-3 py-2.5 text-left transition hover:bg-mist"
+                        >
+                          <Download className="h-4 w-4 shrink-0 text-slate-500 mt-px" />
+                          <span>
+                            <span className="block text-sm font-semibold text-ink">Export my data</span>
+                            <span className="block text-[11px] text-slate-500">Download what they hold about you</span>
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setMenuOrgId(null);
+                            setActionOrg(org);
+                            setActionError(null);
+                            setIsLeaveModalOpen(true);
+                          }}
+                          className="flex w-full items-start gap-2.5 rounded-xl px-3 py-2.5 text-left transition hover:bg-mist"
+                        >
+                          <LogOut className="h-4 w-4 shrink-0 text-slate-500 mt-px" />
+                          <span>
+                            <span className="block text-sm font-semibold text-ink">Leave</span>
+                            <span className="block text-[11px] text-slate-500">Stop getting their safety updates</span>
+                          </span>
+                        </button>
+                        <div className="my-1 h-px bg-slate-100" />
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setMenuOrgId(null);
+                            setActionOrg(org);
+                            setActionError(null);
+                            setIsEraseModalOpen(true);
+                          }}
+                          className="flex w-full items-start gap-2.5 rounded-xl px-3 py-2.5 text-left transition hover:bg-red-50"
+                        >
+                          <Trash2 className="h-4 w-4 shrink-0 text-red-600 mt-px" />
+                          <span>
+                            <span className="block text-sm font-semibold text-red-700">Erase my data &amp; leave</span>
+                            <span className="block text-[11px] text-red-600/80">Your DPDP right to erasure</span>
+                          </span>
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Register an organisation */}
+      {!loading && orgs.length > 0 && (
+        <p className="text-center text-xs text-slate-500">
+          Run a college, company or residential society?{' '}
+          <Link href="/organization-request" className="font-semibold text-brand hover:underline">
+            Register your organisation
+          </Link>
+        </p>
+      )}
 
       {/* ─── JOIN ORGANISATION MODAL ─── */}
-      {isJoinOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
-          <div className="bg-white w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl shadow-2xl border border-slate-200">
-            <div className="p-6 bg-[#1e293b] text-white flex items-center justify-between">
-              <div>
-                <h3 className="text-lg font-bold">Join an Organisation</h3>
-                <p className="text-xs text-blue-200 mt-0.5">
-                  Enter your campus join code or cryptographic invite token
-                </p>
-              </div>
-              <button
-                onClick={() => setIsJoinOpen(false)}
-                className="text-blue-300 hover:text-white h-10 w-10 flex items-center justify-center rounded-lg"
-              >
-                ✕
-              </button>
+      <Modal
+        isOpen={isJoinOpen}
+        onClose={() => setIsJoinOpen(false)}
+        title="Join an organisation"
+        description="Enter the join code or invite link you were given."
+      >
+        <form onSubmit={handleJoin} className="space-y-5">
+          {joinError && (
+            <div className="flex items-start gap-2 rounded-2xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-800">
+              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+              <span>{joinError}</span>
             </div>
+          )}
+          {joinSuccess && (
+            <div className="flex items-start gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-3.5 text-sm text-emerald-800">
+              <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
+              <span>{joinSuccess}</span>
+            </div>
+          )}
 
-            <form onSubmit={handleJoin} className="p-6 space-y-5">
-              {joinError && (
-                <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium flex items-center gap-2">
-                  <AlertTriangle className="w-4 h-4 shrink-0" />
-                  <span>{joinError}</span>
-                </div>
-              )}
-
-              {joinSuccess && (
-                <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 shrink-0" />
-                  <span>{joinSuccess}</span>
-                </div>
-              )}
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
-                  Join Code or Invitation Link
-                </label>
-                <input
-                  type="text"
-                  value={joinCode}
-                  onChange={(e) => {
-                    setJoinCode(e.target.value);
-                    if (e.target.value.startsWith('sabhi_inv_')) setIsInviteToken(true);
-                  }}
-                  placeholder="e.g. CAMPUS-8492 or sabhi_inv_..."
-                  className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent text-sm font-mono uppercase placeholder:font-sans placeholder:normal-case"
-                  required
-                />
-                <span className="text-[11px] text-slate-500 mt-1.5 block">
-                  You can get this from your university administrator, HR department, or campus safety coordinator.
-                </span>
-              </div>
-
-              {/* Data Disclosures & Consent Toggles */}
-              <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
-                <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
-                  <Lock className="w-4 h-4 text-blue-600" />
-                  <span>Data Privacy & Consent Disclosures (DPDP Act 2023)</span>
-                </div>
-                <p className="text-[11px] text-slate-600 leading-relaxed">
-                  Choose what personal safety information this organization is authorized to access upon joining.
-                  You can modify or revoke any permission at any time.
-                </p>
-
-                <div className="space-y-2.5 pt-2">
-                  {Object.entries(SCOPE_DETAILS).map(([key, info]) => {
-                    const isChecked = joinConsents[key] ?? false;
-                    return (
-                      <label
-                        key={key}
-                        className="flex items-start gap-3 p-2.5 rounded-lg bg-white border border-slate-200 hover:border-slate-300 cursor-pointer transition"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={(e) =>
-                            setJoinConsents((prev) => ({ ...prev, [key]: e.target.checked }))
-                          }
-                          className="mt-1 w-4 h-4 text-blue-600 rounded border-slate-300 focus:ring-blue-500"
-                        />
-                        <div className="text-xs">
-                          <span className="font-semibold text-slate-900 block">{info.label}</span>
-                          <span className="text-slate-500 text-[11px] leading-tight block mt-0.5">
-                            {info.desc}
-                          </span>
-                        </div>
-                      </label>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setIsJoinOpen(false)}
-                  className="px-5 py-2.5 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-100 text-sm font-medium transition"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={joining}
-                  className="px-6 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 active:bg-orange-700 text-white text-sm font-semibold shadow-md shadow-orange-600/20 transition disabled:opacity-50"
-                >
-                  {joining ? 'Connecting...' : 'Join Organisation'}
-                </button>
-              </div>
-            </form>
+          <div>
+            <label htmlFor="join-code" className="mb-1.5 block text-sm font-semibold text-ink">
+              Join code or invite link
+            </label>
+            <input
+              id="join-code"
+              type="text"
+              value={joinCode}
+              onChange={(e) => {
+                setJoinCode(e.target.value);
+                if (e.target.value.startsWith('sabhi_inv_')) setIsInviteToken(true);
+              }}
+              placeholder="e.g. CAMPUS-8492"
+              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 font-mono text-sm uppercase text-ink placeholder:font-sans placeholder:normal-case placeholder:text-slate-400 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-brand"
+              required
+              autoFocus
+            />
+            <p className="mt-1.5 text-xs text-slate-500">
+              Your college admin, HR team or campus safety coordinator can give you one.
+            </p>
           </div>
-        </div>
-      )}
+
+          <div>
+            <div className="mb-2.5 flex items-center gap-2">
+              <Lock className="h-4 w-4 text-brand" />
+              <span className="text-sm font-semibold text-ink">What this organisation can see</span>
+            </div>
+            <div className="space-y-2.5">
+              {SCOPE_KEYS.map((key) => (
+                <ScopeRow
+                  key={key}
+                  scope={key}
+                  checked={joinConsents[key] ?? false}
+                  onChange={(next) => setJoinConsents((prev) => ({ ...prev, [key]: next }))}
+                />
+              ))}
+            </div>
+            <p className="mt-2.5 text-xs text-slate-500">You can change these any time after joining.</p>
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-1">
+            <Button type="button" variant="ghost" onClick={() => setIsJoinOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" loading={joining}>
+              {joining ? 'Joining…' : 'Join organisation'}
+            </Button>
+          </div>
+        </form>
+      </Modal>
 
       {/* ─── CONSENT MANAGEMENT MODAL ─── */}
-      {consentModalOpen && selectedOrg && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
-          <div className="bg-white w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl shadow-2xl border border-slate-200">
-            <div className="p-6 bg-slate-900 text-white flex items-center justify-between">
-              <div>
-                <h3 className="text-lg font-bold">Privacy & Consent Permissions</h3>
-                <p className="text-xs text-slate-300 mt-0.5">
-                  Organisation: <span className="text-blue-300 font-semibold">{selectedOrg.organizationName}</span>
-                </p>
-              </div>
-              <button
-                onClick={() => setConsentModalOpen(false)}
-                className="text-slate-400 hover:text-white h-10 w-10 flex items-center justify-center rounded-lg"
-              >
-                ✕
-              </button>
-            </div>
+      <Modal
+        isOpen={consentModalOpen && !!selectedOrg}
+        onClose={() => setConsentModalOpen(false)}
+        title="Manage permissions"
+        description={selectedOrg ? `What ${selectedOrg.organizationName} can see about you` : undefined}
+      >
+        <div className="space-y-4">
+          <div className="flex items-start gap-2 rounded-2xl bg-brand-tint/70 p-3.5 text-xs leading-relaxed text-slate-700">
+            <Info className="h-4 w-4 shrink-0 text-brand mt-px" />
+            <span>
+              Turning something off takes effect immediately. It is removed from the safety team’s screens right
+              away (DPDP Act 2023, Section 6).
+            </span>
+          </div>
 
-            <div className="p-6 space-y-4">
-              <div className="text-xs text-slate-600 bg-blue-50 p-3 rounded-xl border border-blue-100 flex items-start gap-2">
-                <Info className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-                <span>
-                  Under Section 6 of the DPDP Act 2023, consent withdrawal takes immediate effect. Revoking a scope
-                  instantly redacts your data from campus responder screens.
-                </span>
-              </div>
-
-              {consentMessage && (
-                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>{consentMessage}</span>
-                </div>
+          {consentMessage && (
+            <div
+              className={`flex items-center gap-2 rounded-2xl border p-3 text-sm font-medium ${
+                consentMessage.ok
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                  : 'border-red-200 bg-red-50 text-red-800'
+              }`}
+            >
+              {consentMessage.ok ? (
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+              ) : (
+                <AlertTriangle className="h-4 w-4 shrink-0 text-red-600" />
               )}
-
-              <div className="space-y-3">
-                {Object.entries(SCOPE_DETAILS).map(([key, info]) => {
-                  const isChecked = activeConsents[key] ?? false;
-                  const Icon = info.icon;
-                  return (
-                    <div
-                      key={key}
-                      className="p-3.5 rounded-xl border border-slate-200 hover:border-slate-300 transition bg-white flex items-start justify-between gap-3"
-                    >
-                      <div className="flex items-start gap-3">
-                        <div className="p-2 rounded-lg bg-blue-50 text-blue-700 shrink-0 mt-0.5">
-                          <Icon className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <div className="text-xs font-bold text-slate-900">{info.label}</div>
-                          <div className="text-[11px] text-slate-500 mt-0.5 leading-snug">
-                            {info.desc}
-                          </div>
-                          {key === 'profile' && (
-                            <div className="text-[11px] text-slate-400 mt-1">
-                              Required while you are a member. Leave the organization to remove it.
-                            </div>
-                          )}
-                        </div>
-                      </div>
-
-                      <label
-                        className={`relative inline-flex items-center shrink-0 mt-1 ${
-                          key === 'profile' ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
-                        }`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={key === 'profile' ? true : isChecked}
-                          disabled={key === 'profile'}
-                          aria-label={info.label}
-                          onChange={(e) =>
-                            setActiveConsents((prev) => ({ ...prev, [key]: e.target.checked }))
-                          }
-                          className="sr-only peer"
-                        />
-                        <div className="w-9 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div>
-                      </label>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setConsentModalOpen(false)}
-                  className="px-5 py-2.5 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-100 text-xs font-semibold transition"
-                >
-                  Close
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSaveConsents}
-                  disabled={updatingConsents}
-                  className="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-md shadow-blue-600/20 transition disabled:opacity-50"
-                >
-                  {updatingConsents ? 'Saving...' : 'Save Permissions'}
-                </button>
-              </div>
+              <span>{consentMessage.text}</span>
             </div>
+          )}
+
+          <div className="space-y-2.5">
+            {SCOPE_KEYS.map((key) => (
+              <ScopeRow
+                key={key}
+                scope={key}
+                locked={key === 'profile'}
+                checked={key === 'profile' ? true : activeConsents[key] ?? false}
+                onChange={(next) => setActiveConsents((prev) => ({ ...prev, [key]: next }))}
+              />
+            ))}
+          </div>
+
+          <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-4">
+            <Button type="button" variant="ghost" onClick={() => setConsentModalOpen(false)}>
+              Close
+            </Button>
+            <Button type="button" variant="primary" onClick={handleSaveConsents} loading={updatingConsents}>
+              {updatingConsents ? 'Saving…' : 'Save changes'}
+            </Button>
           </div>
         </div>
-      )}
+      </Modal>
 
       {/* ─── LEAVE MODAL ─── */}
-      {isLeaveModalOpen && actionOrg && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
-          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 p-6 space-y-4">
-            <div className="w-12 h-12 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center mx-auto">
-              <LogOut className="w-6 h-6" />
+      <Modal
+        isOpen={isLeaveModalOpen && !!actionOrg}
+        onClose={() => setIsLeaveModalOpen(false)}
+        title={actionOrg ? `Leave ${actionOrg.organizationName}?` : 'Leave organisation?'}
+        size="sm"
+      >
+        <div className="space-y-5">
+          <p className="text-sm leading-relaxed text-slate-600">
+            You’ll stop getting their safety updates, and their responders will no longer be assigned to your
+            emergencies. You can rejoin later with a new code.
+          </p>
+          {actionError && (
+            <div className="flex items-center gap-2 rounded-2xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              <span>{actionError}</span>
             </div>
-            <div className="text-center">
-              <h3 className="text-base font-bold text-slate-900">
-                Leave {actionOrg.organizationName}?
-              </h3>
-              <p className="text-xs text-slate-600 mt-1">
-                You will immediately stop receiving campus security advisories and local SOS responders will no longer
-                be automatically assigned to your emergencies.
-              </p>
-            </div>
-
-            {actionError && (
-              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 shrink-0" />
-                <span>{actionError}</span>
-              </div>
-            )}
-
-            <div className="flex items-center justify-end gap-3 pt-2">
-              <button
-                onClick={() => setIsLeaveModalOpen(false)}
-                className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-100 text-xs font-medium transition"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleConfirmLeave}
-                disabled={performingAction}
-                className="px-5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold transition disabled:opacity-50"
-              >
-                {performingAction ? 'Leaving...' : 'Confirm Leave'}
-              </button>
-            </div>
+          )}
+          <div className="flex items-center justify-end gap-2">
+            <Button variant="ghost" onClick={() => setIsLeaveModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button variant="primary" className="bg-ink! hover:bg-ink-soft!" onClick={handleConfirmLeave} loading={performingAction}>
+              {performingAction ? 'Leaving…' : 'Leave'}
+            </Button>
           </div>
         </div>
-      )}
+      </Modal>
 
       {/* ─── ERASE & LEAVE MODAL (DPDP) ─── */}
-      {isEraseModalOpen && actionOrg && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
-          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 p-6 space-y-4">
-            <div className="w-12 h-12 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto border border-rose-100">
-              <Trash2 className="w-6 h-6" />
+      <Modal
+        isOpen={isEraseModalOpen && !!actionOrg}
+        onClose={() => setIsEraseModalOpen(false)}
+        title="Erase your data and leave?"
+        size="sm"
+      >
+        <div className="space-y-5">
+          <div className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-4">
+            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
+            <p className="text-sm leading-relaxed text-red-900">
+              This withdraws every permission, deletes your member details and removes you from{' '}
+              <span className="font-semibold">{actionOrg?.organizationName}</span> for good. It can’t be undone.
+            </p>
+          </div>
+          {actionError && (
+            <div className="flex items-center gap-2 rounded-2xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              <span>{actionError}</span>
             </div>
-            <div className="text-center">
-              <h3 className="text-base font-bold text-slate-900">
-                Exercise DPDP Right to Erasure?
-              </h3>
-              <p className="text-xs text-slate-600 mt-1">
-                This will revoke all granted consents, scrub your member identification details, and detach your account
-                from <span className="font-semibold text-slate-800">{actionOrg.organizationName}</span> permanently.
-              </p>
-            </div>
-
-            {actionError && (
-              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 shrink-0" />
-                <span>{actionError}</span>
-              </div>
-            )}
-
-            <div className="flex items-center justify-end gap-3 pt-2">
-              <button
-                onClick={() => setIsEraseModalOpen(false)}
-                className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-100 text-xs font-medium transition"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleConfirmErase}
-                disabled={performingAction}
-                className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition disabled:opacity-50"
-              >
-                {performingAction ? 'Processing Erasure...' : 'Erase My Data'}
-              </button>
-            </div>
+          )}
+          <div className="flex items-center justify-end gap-2">
+            <Button variant="ghost" onClick={() => setIsEraseModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button variant="emergency" onClick={handleConfirmErase} loading={performingAction}>
+              {performingAction ? 'Erasing…' : 'Erase my data'}
+            </Button>
           </div>
         </div>
-      )}
+      </Modal>
     </div>
   );
 }

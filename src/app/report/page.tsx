@@ -32,6 +32,8 @@ import {
   User,
   Sparkles,
   Building2,
+  ImagePlus,
+  X,
 } from'lucide-react';
 import { Button } from'@/components/ui/Button';
 import { Card } from'@/components/ui/Card';
@@ -93,6 +95,35 @@ export default function ReportProblemPage() {
   const [locError, setLocError] = useState<string | null>(null);
 
   const [description, setDescription] = useState<string>('');
+  const [proofFile, setProofFile] = useState<File | null>(null);
+  const [proofPreviewUrl, setProofPreviewUrl] = useState<string | null>(null);
+  const [proofError, setProofError] = useState<string | null>(null);
+
+  const handleSelectProofFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setProofError(null);
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setProofError('Only JPG, PNG, or WebP images are supported.');
+      e.target.value = '';
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setProofError('Image must be 5 MB or smaller.');
+      e.target.value = '';
+      return;
+    }
+    if (proofPreviewUrl) URL.revokeObjectURL(proofPreviewUrl);
+    setProofFile(file);
+    setProofPreviewUrl(URL.createObjectURL(file));
+  };
+
+  const handleRemoveProofFile = () => {
+    if (proofPreviewUrl) URL.revokeObjectURL(proofPreviewUrl);
+    setProofFile(null);
+    setProofPreviewUrl(null);
+    setProofError(null);
+  };
 
   const [visibility, setVisibility] = useState<ReportVisibility>('PUBLIC');
   const [postVisibilityId, setPostVisibilityId] = useState<number>(1);
@@ -340,8 +371,8 @@ export default function ReportProblemPage() {
   latitude: pinnedCoordinates?.latitude,
   longitude: pinnedCoordinates?.longitude,
   description,
-  hasEvidence: false,
-  evidenceNames: [],
+  hasEvidence: Boolean(proofFile),
+  evidenceNames: proofFile ? [proofFile.name] : [],
   visibility,
   postVisibilityId: visibility === 'PUBLIC' ? postVisibilityId : 1,
   // (organization posts are addressed to that organization's members, not a gender audience)
@@ -372,6 +403,18 @@ export default function ReportProblemPage() {
   'IMMEDIATE_DANGER': 4,
   };
 
+  let uploadedProofUrl: string | null = null;
+  if (proofFile && visibility !== 'ONLY_ME') {
+    const uploadRes = await api.uploadPostProofImage(proofFile);
+    if (!uploadRes.ok || !uploadRes.data?.url) {
+      setStepError(uploadRes.error || 'Could not upload proof image. Please try again or remove the attachment.');
+      setCurrentStep(5);
+      setIsSubmitting(false);
+      return;
+    }
+    uploadedProofUrl = uploadRes.data.url;
+  }
+
   const backendVis = visibility === 'ONLY_ME' ? 'PRIVATE' : 'PUBLIC';
   const orgAudience = sharingWithOrg;
   const postRes = await api.createPost({
@@ -387,6 +430,7 @@ export default function ReportProblemPage() {
   organizationId: orgAudience ? selectedOrg!.organizationId : null,
   incidentDateTime: incidentIso,
   location: locationName,
+  proofImageUrl: uploadedProofUrl,
   // Only sent for a ragging report; the API drops a pin on anything else.
   ...(isRagging && pinnedCoordinates ? pinnedCoordinates : {}),
   });
@@ -906,6 +950,62 @@ export default function ReportProblemPage() {
                         <AlertCircle className="h-4 w-4 shrink-0" /> Some of this looks like random letters. Please describe what happened in words.
                       </div>
                     )}
+                    {/* Optional proof image upload (stored in Cloudflare R2) */}
+                    <div className="space-y-2.5 pt-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-semibold text-ink">
+                          Proof photo <span className="font-normal text-slate-400">(optional)</span>
+                        </span>
+                        <span className="text-[11px] text-slate-500">JPG, PNG, WebP · Max 5 MB</span>
+                      </div>
+
+                      {proofPreviewUrl ? (
+                        <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-50">
+                          <img
+                            src={proofPreviewUrl}
+                            alt="Selected proof preview"
+                            className="max-h-64 w-full object-contain bg-slate-100"
+                          />
+                          <button
+                            type="button"
+                            onClick={handleRemoveProofFile}
+                            aria-label="Remove proof photo"
+                            className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-ink/80 hover:bg-ink px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-sm transition"
+                          >
+                            <X className="h-3.5 w-3.5" /> Remove
+                          </button>
+                          <div className="px-3.5 py-2 text-xs text-slate-600 border-t border-slate-200 bg-white flex items-center justify-between gap-2">
+                            <span className="truncate font-medium">{proofFile?.name}</span>
+                            <span className="shrink-0 text-emerald-700 font-medium">EXIF/GPS stripped on upload</span>
+                          </div>
+                        </div>
+                      ) : (
+                        <label className="flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-200 hover:border-brand/50 bg-slate-50/60 hover:bg-brand-tint/30 px-4 py-6 text-center cursor-pointer transition">
+                          <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white border border-slate-200 text-brand shadow-xs">
+                            <ImagePlus className="h-5 w-5" />
+                          </span>
+                          <div>
+                            <p className="text-sm font-semibold text-ink">Upload image as proof</p>
+                            <p className="text-xs text-slate-500 mt-0.5">
+                              Optional photo or screenshot. Camera &amp; GPS metadata is stripped automatically.
+                            </p>
+                          </div>
+                          <input
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            onChange={handleSelectProofFile}
+                            className="hidden"
+                          />
+                        </label>
+                      )}
+
+                      {proofError && (
+                        <div className="rounded-xl bg-red-50 border border-red-200 p-2.5 text-xs text-red-700 flex items-center gap-2">
+                          <AlertCircle className="h-4 w-4 shrink-0" /> {proofError}
+                        </div>
+                      )}
+                    </div>
+
                     <p className="flex items-start gap-2 text-xs text-slate-500">
                       <Shield className="h-4 w-4 text-brand shrink-0" />
                       Reports are for safety incidents only. Promotions, links and off-topic posts are removed by moderators.

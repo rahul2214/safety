@@ -98,6 +98,11 @@ export function PublicLanding({
 
         <div className="public-container relative grid grid-cols-1 lg:grid-cols-12 gap-14 lg:gap-8 items-center pt-14 pb-20 sm:pt-20 lg:pt-24 lg:pb-28">
           <div className="lg:col-span-7 space-y-8">
+            <div className="inline-flex items-center gap-2 rounded-full border border-brand/15 bg-brand-tint/80 px-3.5 py-1.5 text-xs font-semibold text-brand-deep shadow-xs backdrop-blur-sm">
+              <ShieldCheck className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+              <span>Privacy-First Personal &amp; Community Safety Network</span>
+            </div>
+
             <h1 className="display-1">
               Feel safe,{' '}
               <span className="relative whitespace-nowrap">

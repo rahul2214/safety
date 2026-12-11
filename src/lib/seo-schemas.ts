@@ -77,7 +77,7 @@ export function getOrganizationSchema() {
     url: SITE_URL,
     logo: {
       '@type': 'ImageObject',
-      url: `${SITE_URL}/logo.png`,
+      url: `${SITE_URL}/icon-512.png`,
       caption: 'Sabhijude Personal & Community Safety Platform',
     },
     description:
@@ -126,27 +126,68 @@ export function getWebSiteSchema() {
   };
 }
 
+export const EMERGENCY_FAQS = [
+  {
+    question: 'How does Sabhijude 1-tap Emergency SOS work?',
+    answer:
+      'When you tap SOS, Sabhijude grabs your live GPS location and sends an emergency alert with a live tracking link to your saved trusted contacts via SMS, WhatsApp, and push alerts — plus one-tap calling to Police 112 and Women Helpline 1091.',
+  },
+  {
+    question: 'Does Emergency SOS work indoors or when GPS is weak?',
+    answer:
+      'Yes. Sabhijude falls back to your last known location if a fresh GPS fix takes longer than 8 seconds, and still dispatches the SOS alert immediately so help is never delayed.',
+  },
+  {
+    question: 'Is Sabhijude Emergency SOS free to use in India?',
+    answer:
+      'Yes, Sabhijude Emergency SOS, live GPS sharing, fake call exits, and direct helpline dialing (112, 1091, 181, 1930) are completely free.',
+  },
+];
+
+export const HELPLINE_FAQS = [
+  {
+    question: 'What is the 24/7 Women Helpline number in India?',
+    answer:
+      'Dial 1091 for the Police Women Helpline, 181 for the National Women in Distress Helpline (domestic violence, counseling & shelter), or 112 for the all-in-one National Emergency Response number across India.',
+  },
+  {
+    question: 'How do I report cyber crime or online harassment in India?',
+    answer:
+      'Call the National Cyber Crime Helpline at 1930 immediately (especially for financial fraud) or file an online complaint at cybercrime.gov.in with screenshots, URLs, and timestamps preserved as evidence.',
+  },
+  {
+    question: 'Are emergency numbers 112, 1091, 181, and 1098 free to call?',
+    answer:
+      'Yes. All official Indian emergency helplines — 112 (Emergency), 1091 (Women Police), 181 (Women in Distress), 1098 (Childline), and 1930 (Cyber Crime) — are toll-free 24/7 across India.',
+  },
+];
+
 export function getSoftwareApplicationSchema() {
   return {
     '@context': 'https://schema.org',
     '@type': 'SoftwareApplication',
     name: 'Sabhijude',
-    operatingSystem: 'Any (Web, iOS, Android)',
+    operatingSystem: 'Android, Web, iOS',
     applicationCategory: 'SecurityApplication',
     applicationSubCategory: 'Personal Safety',
+    isAccessibleForFree: true,
+    inLanguage: 'en-IN',
+    countriesSupported: 'IN',
     offers: {
       '@type': 'Offer',
       price: '0',
       priceCurrency: 'INR',
     },
     description:
-      'Web-based personal safety tool providing instant emergency SOS alerts, live GPS location sharing, discreet fake call exits, and anonymous community safety reporting.',
+      'Free personal and women safety app for India providing 1-tap emergency SOS alerts, live GPS location sharing, discreet fake call exits, direct blood requests, and anonymous community safety reporting.',
     url: SITE_URL,
+    image: `${SITE_URL}/opengraph-image`,
     featureList: [
       'One-tap emergency SOS dispatch with live GPS location sharing',
       'Realistic fake call simulation for discreet exits',
       'Verified anonymous community safety reporting',
-      'Direct one-tap dialing to official emergency helplines (112, 1091, 181, 1930)',
+      'Direct one-tap dialing to official India emergency helplines (112, 1091, 181, 1930)',
+      'Urgent blood request and nearby donor matching',
       'Campus and enterprise safety desk consoles',
     ],
   };
